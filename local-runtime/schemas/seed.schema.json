@@ -1,0 +1,159 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://fastyoke.dev/schemas/seed.schema.json",
+  "title": "FastYoke local-runtime seed",
+  "description": "Authoritative schema for the .fastyoke/seed.json file consumed by `npx fastyoke dev`. fsm_schemas, form_definitions, form_invite_tokens, and jobs seed workflow and public-form tables. Reserved fields (pages, forms, marketplace_listings) are accepted as opaque objects today and validated in a later release.",
+  "type": "object",
+  "required": ["tenant", "users"],
+  "additionalProperties": false,
+  "properties": {
+    "tenant": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    },
+    "users": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["email", "role"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "email": { "type": "string", "format": "email" },
+          "role": { "enum": ["admin", "editor", "viewer"] }
+        }
+      }
+    },
+    "entity_kinds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "schema"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "schema": {
+            "type": "object",
+            "description": "Opaque field-shape descriptor. The route handlers accept `{ fields: [{ key, type }] }` but treat unknown keys as forward-compatible."
+          }
+        }
+      }
+    },
+    "entity_records": {
+      "type": "object",
+      "description": "Map of entity_kind name -> array of records.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["id", "data_payload"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "data_payload": { "type": "object" }
+          }
+        }
+      }
+    },
+    "fsm_schemas": {
+      "type": "array",
+      "description": "Workflow definitions applied to `fsm_schemas`.",
+      "items": {
+        "type": "object",
+        "required": ["name", "schema_json"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "entity_name": { "type": "string", "minLength": 1 },
+          "version": { "type": "integer", "minimum": 1 },
+          "schema_json": {
+            "type": "object",
+            "description": "Opaque FSM schema blob (initial_state, transitions, ...). Validated by the transition engine, not this schema.",
+            "additionalProperties": true
+          }
+        }
+      }
+    },
+    "form_definitions": {
+      "type": "array",
+      "description": "Public-form definitions applied to `form_definitions`.",
+      "items": {
+        "type": "object",
+        "required": ["name", "slug", "fields_schema_json"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "slug": { "type": "string", "minLength": 1 },
+          "fields_schema_json": {
+            "type": "object",
+            "description": "Opaque field-shape descriptor, same convention as `entity_kinds.schema`.",
+            "additionalProperties": true
+          },
+          "layout_json": {
+            "type": "object",
+            "description": "Opaque layout blob, interpreted by the form renderer.",
+            "additionalProperties": true
+          },
+          "spawn_schema_id": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional fsm_schemas id. When set, a public submission to this form auto-promotes into an entity (kind = the schema's entity_name) + a context-linked job."
+          }
+        }
+      }
+    },
+    "form_invite_tokens": {
+      "type": "array",
+      "description": "Public-submission invite tokens applied to `form_invite_tokens`.",
+      "items": {
+        "type": "object",
+        "required": ["token", "form_definition_id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "token": { "type": "string", "minLength": 1 },
+          "form_definition_id": { "type": "string", "minLength": 1 },
+          "expires_at": { "type": "string" },
+          "max_submissions": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "description": "FSM job instances applied to `jobs`.",
+      "items": {
+        "type": "object",
+        "required": ["schema_id", "current_state"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "schema_id": { "type": "string", "minLength": 1 },
+          "current_state": { "type": "string", "minLength": 1 },
+          "context_record_id": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "pages": {
+      "type": "array",
+      "description": "Reserved; accepted as an opaque object today.",
+      "items": { "type": "object" }
+    },
+    "forms": {
+      "type": "array",
+      "description": "Reserved; accepted as an opaque object today.",
+      "items": { "type": "object" }
+    },
+    "marketplace_listings": {
+      "type": "array",
+      "description": "Reserved; accepted as an opaque object today.",
+      "items": { "type": "object" }
+    }
+  }
+}

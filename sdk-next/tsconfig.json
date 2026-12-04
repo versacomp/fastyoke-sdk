@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@fastyoke/sdk": ["../sdk/index.ts"],
+      "@fastyoke/sdk-core": ["../sdk-core/src/index.ts"]
+    },
+    "lib": ["ES2020", "DOM"],
+    "types": ["node"],
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["tsup.config.ts", "dist", "**/__tests__/**"]
+}

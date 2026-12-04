@@ -1,0 +1,63 @@
+{
+  "name": "fastyoke",
+  "version": "0.2.0",
+  "description": "Local FastYoke runtime — a Node sidecar that serves the tenant API surface against an on-disk SQLite database.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/versacomp/fastyoke-sdk.git",
+    "directory": "local-runtime"
+  },
+  "homepage": "https://www.fastyoke.io/docs/getting-started/run-modes",
+  "bugs": {
+    "url": "https://github.com/versacomp/fastyoke-sdk/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "fastyoke": "./bin/cli.js"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "schemas",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc && node scripts/copy-assets.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "smoke": "tsx scripts/smoke.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@fastify/websocket": "^11.0.1",
+    "better-sqlite3": "^12.11.1",
+    "commander": "^12.0.0",
+    "fastify": "^5.0.0",
+    "jose": "^5.0.0",
+    "json-logic-js": "^2.0.2",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/json-logic-js": "^2.0.7",
+    "@types/node": "^20.14.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^4.1.9"
+  }
+}

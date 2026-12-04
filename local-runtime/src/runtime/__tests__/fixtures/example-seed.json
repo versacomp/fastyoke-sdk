@@ -1,0 +1,44 @@
+{
+  "tenant": { "id": "local", "name": "Hello FastYoke" },
+  "users": [
+    { "email": "admin@fastyoke.dev", "role": "admin" },
+    { "email": "editor@fastyoke.dev", "role": "editor" },
+    { "email": "viewer@fastyoke.dev", "role": "viewer" }
+  ],
+  "entity_kinds": [
+    {
+      "name": "customer",
+      "schema": {
+        "fields": [
+          { "key": "name", "type": "string" },
+          { "key": "tier", "type": "string" },
+          { "key": "mrr", "type": "number" }
+        ]
+      }
+    },
+    {
+      "name": "note",
+      "schema": {
+        "fields": [
+          { "key": "body", "type": "string" },
+          { "key": "customer_id", "type": "string" }
+        ]
+      }
+    }
+  ],
+  "entity_records": {
+    "customer": [
+      { "id": "cust_acme", "data_payload": { "name": "Acme Co.", "tier": "pro", "mrr": 499 } },
+      { "id": "cust_pied", "data_payload": { "name": "Pied Piper", "tier": "hobby", "mrr": 29 } },
+      { "id": "cust_initech", "data_payload": { "name": "Initech", "tier": "enterprise", "mrr": 4999 } },
+      { "id": "cust_hooli", "data_payload": { "name": "Hooli", "tier": "enterprise", "mrr": 8999 } },
+      { "id": "cust_dunder", "data_payload": { "name": "Dunder Mifflin", "tier": "pro", "mrr": 199 } },
+      { "id": "cust_stark", "data_payload": { "name": "Stark Industries", "tier": "enterprise", "mrr": 12000 } }
+    ],
+    "note": [
+      { "id": "note_1", "data_payload": { "body": "Renewal Q3", "customer_id": "cust_acme" } },
+      { "id": "note_2", "data_payload": { "body": "Watch for churn signal", "customer_id": "cust_pied" } },
+      { "id": "note_3", "data_payload": { "body": "Upsell to enterprise", "customer_id": "cust_dunder" } }
+    ]
+  }
+}

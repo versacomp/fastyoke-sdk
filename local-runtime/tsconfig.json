@@ -1,0 +1,32 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "baseUrl": ".",
+    "outDir": "./dist",
+    "module": "node16",
+    "moduleResolution": "node16",
+    "target": "es2022",
+    "lib": ["es2022"],
+    "types": ["node"],
+    "declaration": true,
+    // Source/declaration maps are intentionally NOT emitted: they only
+    // reference the non-shipped `src/` tree (no embedded sourcesContent),
+    // so they're useless to consumers and leak internal layout hints.
+    "declarationMap": false,
+    "sourceMap": false,
+    "paths": {},
+    // The shared frontend tsconfig at ../tsconfig.json sets
+    // noEmit + allowImportingTsExtensions for the admin shell's
+    // vite-driven pipeline. The sidecar is plain Node — it needs
+    // real JS emitted to ./dist, so override both.
+    "noEmit": false,
+    "allowImportingTsExtensions": false,
+    // The shared tsconfig sets jsx for the React shell; we don't
+    // emit any JSX, so explicitly reset to keep the compiler's
+    // intent obvious to readers.
+    "jsx": "react-jsx"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist", "node_modules", "**/__tests__/**", "scripts/**", "vitest.config.ts"]
+}

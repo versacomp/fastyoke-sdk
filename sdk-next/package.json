@@ -1,0 +1,62 @@
+{
+  "name": "@fastyoke/next",
+  "version": "0.3.0",
+  "description": "Next.js server-side ergonomics for FastYoke — env-aware client + webhook handler. Sister package to @fastyoke/sdk.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsup"
+  },
+  "sideEffects": false,
+  "peerDependencies": {
+    "@fastyoke/sdk": "^0.6.0",
+    "@fastyoke/sdk-core": "^0.1.0"
+  },
+  "devDependencies": {
+    "@fastyoke/sdk": "^0.6.0",
+    "@fastyoke/sdk-core": "^0.1.0",
+    "@types/node": "^20.14.0",
+    "tsup": "^8.2.0",
+    "typescript": "^5.5.0"
+  },
+  "keywords": [
+    "fastyoke",
+    "next",
+    "nextjs",
+    "vercel",
+    "server-actions",
+    "webhook",
+    "fsm"
+  ],
+  "homepage": "https://github.com/versacomp/fastyoke-sdk",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/versacomp/fastyoke-sdk.git",
+    "directory": "sdk-next"
+  },
+  "bugs": {
+    "url": "https://github.com/versacomp/fastyoke-sdk/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

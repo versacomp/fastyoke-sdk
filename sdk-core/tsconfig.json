@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "baseUrl": ".",
+    "paths": {},
+    "types": []
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["tsup.config.ts", "dist", "**/__tests__/**"]
+}
