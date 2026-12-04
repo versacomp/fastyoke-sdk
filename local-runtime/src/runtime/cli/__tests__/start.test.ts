@@ -4,7 +4,7 @@
  * `start` boots the same server as `dev` without minting a token or
  * watching the seed; `token` mints the tokens its clients hold.
  */
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DevConfigError, DevLockError, runDev } from '../dev';
 import { runInit } from '../init';
 import { runStart } from '../start';
-import { parseLifetime, runToken } from '../token';
+import { parseLifetime, runRotate, runToken } from '../token';
 
 let root: string;
 let handles: Array<{ shutdown: () => Promise<void> }> = [];
@@ -139,3 +139,58 @@ describe('parseLifetime', () => {
   });
 });
 
+describe('runRotate', () => {
+  const keyPath = () => join(root, '.fastyoke', 'auth.key');
+
+  async function status(app: Awaited<ReturnType<typeof boot>>['app'], token: string): Promise<number> {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/me/permissions',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    return res.statusCode;
+  }
+
+  it('invalidates every token issued before it, and new ones work', async () => {
+    const old = await runToken({ root, user: 'ops', role: 'admin' });
+    expect(await runRotate({ root, yes: true, silent: true })).toBe(true);
+    const fresh = await runToken({ root, user: 'ops', role: 'admin' });
+    const { app } = await boot();
+    expect(await status(app, old)).toBe(401);
+    expect(await status(app, fresh)).toBe(200);
+  });
+
+  it('writes a new 32-byte key, mode 0600, with no temp file left over', async () => {
+    const before = readFileSync(keyPath());
+    await runRotate({ root, yes: true, silent: true });
+    const after = readFileSync(keyPath());
+    expect(after).toHaveLength(32);
+    expect(after.equals(before)).toBe(false);
+    if (process.platform !== 'win32') expect(statSync(keyPath()).mode & 0o777).toBe(0o600);
+    expect(readdirSync(join(root, '.fastyoke')).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+  });
+
+  it('refuses while a server runs for the project, and leaves the key alone', async () => {
+    const before = readFileSync(keyPath());
+    await boot();
+    await expect(runRotate({ root, yes: true, silent: true })).rejects.toBeInstanceOf(DevLockError);
+    expect(readFileSync(keyPath()).equals(before)).toBe(true);
+  });
+
+  it("deletes dev's admin token, which the new key no longer verifies", async () => {
+    writeFileSync(join(root, '.fastyoke', 'token'), 'stale');
+    await runRotate({ root, yes: true, silent: true });
+    expect(existsSync(join(root, '.fastyoke', 'token'))).toBe(false);
+  });
+
+  it('releases the lock, so a server can start right after', async () => {
+    await runRotate({ root, yes: true, silent: true });
+    expect(existsSync(join(root, '.fastyoke', 'lock.pid'))).toBe(false);
+    await boot();
+  });
+
+  it('needs an initialised project', async () => {
+    rmSync(keyPath());
+    await expect(runRotate({ root, yes: true, silent: true })).rejects.toThrow(/fastyoke init/);
+  });
+});

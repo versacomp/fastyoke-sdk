@@ -8,14 +8,16 @@
  * so give each person or service its own.
  *
  * Every token signed with the key stays valid until it expires; there is
- * no per-token revocation. Keep lifetimes short enough to live with that.
+ * no per-token revocation. `fastyoke token rotate` revokes them all at once
+ * by replacing the key.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
+import { createInterface } from 'node:readline';
 
 import { mintToken } from '../auth/jwt.js';
-import { loadKey } from '../auth/key.js';
+import { loadKey, rotateKey } from '../auth/key.js';
 import type { Role } from '../auth/scopes.js';
-import { DevConfigError } from './dev.js';
+import { acquireLock, DevConfigError, releaseLock } from './dev.js';
 import { projectPaths } from './paths.js';
 
 export const TOKEN_ROLES: readonly Role[] = ['admin', 'editor', 'viewer'];
@@ -64,4 +66,69 @@ export async function runToken(opts: TokenOptions = {}): Promise<string> {
     role,
     expiresInSec: parseLifetime(opts.expires ?? '30d'),
   });
+}
+
+export interface RotateOptions {
+  /** Override the cwd for tests. */
+  root?: string;
+  /** Skip the confirmation prompt. */
+  yes?: boolean;
+  /** Hide the human-facing log. Tests pass true. */
+  silent?: boolean;
+}
+
+/**
+ * `npx fastyoke token rotate` — replace `.fastyoke/auth.key`, so every
+ * token issued so far stops verifying: the way to cut off a leaked token,
+ * since tokens can't be revoked one at a time.
+ *
+ * Refuses while a server runs for the project: it holds the old key in
+ * memory and would keep accepting old tokens until restarted. Holds the
+ * server lock while it rotates so none can start mid-way. Deletes the
+ * admin token `dev` wrote, which the new key no longer verifies.
+ *
+ * Returns false when the operator declines the prompt.
+ */
+export async function runRotate(opts: RotateOptions = {}): Promise<boolean> {
+  const paths = projectPaths(opts.root);
+  const log = opts.silent ? () => undefined : console.log;
+  if (!existsSync(paths.authKey)) {
+    throw new DevConfigError(
+      `${paths.authKey} not found. Run \`npx fastyoke init\` first.`,
+    );
+  }
+
+  acquireLock(paths.lockPid);
+  try {
+    if (!opts.yes) {
+      const ok = await confirm(
+        `This replaces ${paths.authKey}. Every token issued so far stops working, ` +
+          'including the ones your clients hold. Continue? [y/N] ',
+      );
+      if (!ok) {
+        log('Aborted.');
+        return false;
+      }
+    }
+    rotateKey(paths.authKey);
+    rmSync(paths.token, { force: true });
+  } finally {
+    releaseLock(paths.lockPid);
+  }
+
+  log(`Rotated ${paths.authKey}. Every token issued before now is invalid.`);
+  log('Next: mint new tokens with `npx fastyoke token --user <id>`, or run `npx fastyoke dev` for a fresh admin token.');
+  return true;
+}
+
+async function confirm(prompt: string): Promise<boolean> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const answer = await new Promise<string>((resolve) => {
+      rl.question(prompt, (a) => resolve(a));
+    });
+    return /^y(es)?$/i.test(answer.trim());
+  } finally {
+    rl.close();
+  }
 }

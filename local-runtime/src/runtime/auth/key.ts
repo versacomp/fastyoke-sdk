@@ -11,12 +11,16 @@
  * already in `.fastyoke/token`, which could mask a leaked-key
  * incident on the developer's machine).
  *
+ * `rotateKey` is the deliberate exception: `fastyoke token rotate`
+ * replaces the key so every token signed with the old one stops
+ * verifying.
+ *
  * `loadKey` reads the key back; throws `KeyMissingError` if the
  * file isn't there. The CLI's `dev` command catches that and
  * surfaces a clear "run `npx fastyoke init` first" message.
  */
 import { randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 
 /** Length of the HS256 signing key, in bytes. 32 bytes = 256 bits
  *  matches the algorithm's full strength. */
@@ -91,4 +95,31 @@ export function loadKey(path: string): Buffer {
     );
   }
   return buf;
+}
+
+/**
+ * Replace the key at `path` with a fresh one. The new key is written to a
+ * sibling file with mode 0600 and renamed over the old one, so a crash
+ * leaves either the old key or the new one, never a truncated file.
+ * Throws `KeyMissingError` when there is no key to replace.
+ */
+export function rotateKey(path: string): Buffer {
+  if (!existsSync(path)) {
+    throw new KeyMissingError(path);
+  }
+  const key = randomBytes(KEY_BYTES);
+  const tmp = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, key, { mode: KEY_MODE });
+    try {
+      chmodSync(tmp, KEY_MODE);
+    } catch {
+      // As in generateKey: non-POSIX platforms.
+    }
+    renameSync(tmp, path);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
+  return key;
 }

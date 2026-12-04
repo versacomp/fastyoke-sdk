@@ -192,7 +192,7 @@ export async function runServer(opts: ServerOptions = {}): Promise<DevHandle> {
 // means alive-but-not-ours-to-signal (still counts as alive).
 // ---------------------------------------------------------------------
 
-function acquireLock(path: string): void {
+export function acquireLock(path: string): void {
   if (existsSync(path)) {
     const pid = Number.parseInt(readFileSync(path, 'utf8').trim(), 10);
     if (Number.isFinite(pid) && isProcessAlive(pid)) {
@@ -203,7 +203,7 @@ function acquireLock(path: string): void {
   writeFileSync(path, String(process.pid), 'utf8');
 }
 
-function releaseLock(path: string): void {
+export function releaseLock(path: string): void {
   if (!existsSync(path)) return;
   try {
     const pid = Number.parseInt(readFileSync(path, 'utf8').trim(), 10);

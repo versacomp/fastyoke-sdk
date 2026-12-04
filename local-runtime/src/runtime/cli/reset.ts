@@ -5,8 +5,8 @@
  * Prompts for confirmation on stdin (`yes/N`); skip with `--yes`.
  * The auth.key is intentionally NOT touched — regenerating it would
  * invalidate any minted token already in `.fastyoke/token`, which
- * would look like a leaked-key incident. If the operator actually
- * wants to rotate the key they should rm it by hand.
+ * would look like a leaked-key incident. Rotating the key is its own
+ * command, `fastyoke token rotate`.
  */
 import { existsSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';

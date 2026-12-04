@@ -156,6 +156,7 @@ walks through a complete app.
 | `fastyoke dev [--port <port>]` | Start the server for development (Ctrl-C to stop). Writes a fresh admin token on every start and applies `seed.json` changes as you save. |
 | `fastyoke start [--port <port>] [--host <host>]` | Start the server for production use. Writes no token, applies the seed once at boot, and can bind an address other than `127.0.0.1`. |
 | `fastyoke token --user <id> [--role <role>] [--expires <lifetime>]` | Print a new token. `--role` is `admin`, `editor` or `viewer` (default `viewer`); `--expires` is like `90d`, `12h`, `30m` or seconds (default `30d`). |
+| `fastyoke token rotate [-y]` | Replace the signing key, so every token issued so far stops working. Stop the server first. |
 | `fastyoke reset [-y]` | Delete the local database, uploads and token. Keeps the auth key and `seed.json`. |
 
 Only one server (`dev` or `start`) runs per project. Run
@@ -181,8 +182,11 @@ npx fastyoke token --user dispatch-board --role editor --expires 90d
 - **Tokens come from `fastyoke token`.** `start` doesn't write one, so
   restarting it doesn't invalidate your clients. Give each person or service
   its own `--user`: it's the actor the event log records for an admin
-  override. A token stays valid until it expires, and there's no way to
-  revoke a single one, so pick lifetimes you can live with.
+  override. A token stays valid until it expires.
+- **Revoking tokens:** there's no way to revoke a single token. If one
+  leaks, stop the server, run `npx fastyoke token rotate`, start it again
+  and give your clients new tokens. Rotating replaces `auth.key`, so every
+  token issued before it stops working.
 - **Put a TLS-terminating proxy in front.** The server speaks plain HTTP. It
   binds `127.0.0.1` unless you pass `--host`, and it warns when you bind
   anything else.

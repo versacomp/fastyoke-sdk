@@ -1,7 +1,7 @@
 /**
  * CLI dispatcher — wires the `commander` entry point to each verb.
  *
- * Ships `init`, `dev`, `start`, `token`, `reset`.
+ * Ships `init`, `dev`, `start`, `token` (and `token rotate`), `reset`.
  *
  * `bin/cli.js` imports `main` from this module after Node sees the
  * shebang and calls into it. Tests can also import `main` and
@@ -13,7 +13,7 @@ import { runDev, DevConfigError, DevLockError } from './dev.js';
 import { runInit } from './init.js';
 import { runReset } from './reset.js';
 import { runStart } from './start.js';
-import { runToken } from './token.js';
+import { runRotate, runToken } from './token.js';
 
 /** Exit like `dev` does: 1 when another server holds the lock, 2 for a project or option problem. */
 function exitOnKnownError(e: unknown): never {
@@ -77,15 +77,30 @@ export function buildProgram(): Command {
       }
     });
 
-  program
+  // `--user` is checked by runToken rather than declared required:
+  // commander checks a parent's required options for its subcommands
+  // too, which would make `token rotate` demand a --user.
+  const token = program
     .command('token')
-    .description('Print a new token for a client of `fastyoke start`.')
-    .requiredOption('--user <id>', 'Who the token is for; the event log records it as the actor')
+    .description('Print a new token for a client of `fastyoke start` (requires --user).')
+    .option('--user <id>', 'Who the token is for; the event log records it as the actor')
     .option('--role <role>', 'admin, editor or viewer', 'viewer')
     .option('--expires <lifetime>', 'Lifetime: 90d, 12h, 30m, or seconds', '30d')
-    .action(async (opts: { user: string; role: string; expires: string }) => {
+    .action(async (opts: { user?: string; role: string; expires: string }) => {
       try {
         process.stdout.write(`${await runToken(opts)}\n`);
+      } catch (e) {
+        exitOnKnownError(e);
+      }
+    });
+
+  token
+    .command('rotate')
+    .description('Replace the signing key, so every token issued so far stops working.')
+    .option('-y, --yes', 'Skip the confirmation prompt')
+    .action(async (opts: { yes?: boolean }) => {
+      try {
+        await runRotate({ yes: opts.yes });
       } catch (e) {
         exitOnKnownError(e);
       }

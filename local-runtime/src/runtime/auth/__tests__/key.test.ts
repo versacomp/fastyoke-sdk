@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { generateKey, KeyMissingError, loadKey } from '../key';
+import { generateKey, KeyMissingError, loadKey, rotateKey } from '../key';
 
 let tmp: string;
 let path: string;
@@ -80,5 +80,19 @@ describe('loadKey', () => {
     // verifier rejects. We want the boot path to fail loud instead.
     writeFileSync(path, Buffer.from('too short'));
     expect(() => loadKey(path)).toThrow(/expected 32/);
+  });
+});
+
+describe('rotateKey', () => {
+  it('replaces the key with a fresh one that loadKey reads back', () => {
+    const before = generateKey(path);
+    const after = rotateKey(path);
+    expect(after.equals(before)).toBe(false);
+    expect(loadKey(path).equals(after)).toBe(true);
+  });
+
+  it('throws KeyMissingError when there is no key to replace', () => {
+    expect(() => rotateKey(path)).toThrow(KeyMissingError);
+    expect(existsSync(path)).toBe(false);
   });
 });
