@@ -1,7 +1,7 @@
 /**
  * CLI dispatcher — wires the `commander` entry point to each verb.
  *
- * Ships `init`, `dev`, `reset`.
+ * Ships `init`, `dev`, `start`, `token`, `reset`.
  *
  * `bin/cli.js` imports `main` from this module after Node sees the
  * shebang and calls into it. Tests can also import `main` and
@@ -12,6 +12,21 @@ import { Command } from 'commander';
 import { runDev, DevConfigError, DevLockError } from './dev.js';
 import { runInit } from './init.js';
 import { runReset } from './reset.js';
+import { runStart } from './start.js';
+import { runToken } from './token.js';
+
+/** Exit like `dev` does: 1 when another server holds the lock, 2 for a project or option problem. */
+function exitOnKnownError(e: unknown): never {
+  if (e instanceof DevLockError) {
+    console.error(`error: ${e.message}`);
+    process.exit(1);
+  }
+  if (e instanceof DevConfigError) {
+    console.error(`error: ${e.message}`);
+    process.exit(2);
+  }
+  throw e;
+}
 
 /** Build (but don't parse) the program. Exposed so tests can wire
  *  it against a custom argv array. */
@@ -43,15 +58,36 @@ export function buildProgram(): Command {
         // handlers it installs keep the process alive; nothing
         // more to do here.
       } catch (e) {
-        if (e instanceof DevLockError) {
-          console.error(`error: ${e.message}`);
-          process.exit(1);
-        }
-        if (e instanceof DevConfigError) {
-          console.error(`error: ${e.message}`);
-          process.exit(2);
-        }
-        throw e;
+        exitOnKnownError(e);
+      }
+    });
+
+  program
+    .command('start')
+    .description(
+      'Run the server for production use: no token minted on boot, no seed watching, choice of bind address.',
+    )
+    .option('--port <port>', 'Override the port from config.json', (v) => Number.parseInt(v, 10))
+    .option('--host <host>', 'Address to bind (default 127.0.0.1)')
+    .action(async (opts: { port?: number; host?: string }) => {
+      try {
+        await runStart({ port: opts.port, host: opts.host, logger: true });
+      } catch (e) {
+        exitOnKnownError(e);
+      }
+    });
+
+  program
+    .command('token')
+    .description('Print a new token for a client of `fastyoke start`.')
+    .requiredOption('--user <id>', 'Who the token is for; the event log records it as the actor')
+    .option('--role <role>', 'admin, editor or viewer', 'viewer')
+    .option('--expires <lifetime>', 'Lifetime: 90d, 12h, 30m, or seconds', '30d')
+    .action(async (opts: { user: string; role: string; expires: string }) => {
+      try {
+        process.stdout.write(`${await runToken(opts)}\n`);
+      } catch (e) {
+        exitOnKnownError(e);
       }
     });
 

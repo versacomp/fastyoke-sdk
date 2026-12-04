@@ -1,5 +1,11 @@
 /**
- * `npx fastyoke dev` — boots the sidecar.
+ * `npx fastyoke dev` and `npx fastyoke start` — boot the sidecar.
+ *
+ * `runServer` is the boot path both share; `runDev` and `runStart` (in
+ * start.ts) set its options. `dev` is for building: it mints a fresh admin
+ * token on every boot and re-applies seed.json on save. `start` is for
+ * running: it leaves tokens to `fastyoke token`, applies the seed once, and
+ * can bind an address other than loopback.
  *
  * Order of operations:
  *   1. Load `.fastyoke/config.json` (typed via zod; clear error on
@@ -8,13 +14,12 @@
  *      is already running against the same project.
  *   3. Open / create the DB; apply the bundled schema if empty.
  *   4. Apply `seed.json` (idempotent — dev edits survive).
- *   5. Load the signing key, mint a fresh admin token, write to
- *      `.fastyoke/token` mode 0600 + `VITE_FASTYOKE_LOCAL_TOKEN`
- *      env so a sibling Vite process can pick it up.
+ *   5. Load the signing key. `dev` only: mint a fresh admin token and
+ *      write it to `.fastyoke/token`, mode 0600.
  *   6. Stand up the Fastify app via `createServer`, listen on the
- *      configured port.
- *   7. Watch `seed.json` for additive diffs (debounced) — new rows
- *      land in the DB without a restart.
+ *      configured port and host.
+ *   7. `dev` only: watch `seed.json` for additive diffs (debounced) —
+ *      new rows land in the DB without a restart.
  *   8. On SIGINT / SIGTERM, release the lock and exit cleanly.
  */
 import {
@@ -36,6 +41,14 @@ import { applySeed, type Seed } from '../db/seed.js';
 import { createServer } from '../server.js';
 import { loadConfig, type Config } from './config.js';
 import { projectPaths } from './paths.js';
+
+export interface ServerOptions extends DevOptions {
+  /** Address to bind. Defaults to loopback, `127.0.0.1`. */
+  host?: string;
+  /** Mint an admin token on boot and write it to `.fastyoke/token`.
+   *  `dev` does; `start` does not. Defaults to true. */
+  writeToken?: boolean;
+}
 
 export interface DevOptions {
   /** Override the cwd for tests. */
@@ -65,7 +78,7 @@ export interface DevHandle {
 export class DevLockError extends Error {
   constructor(pid: number, path: string) {
     super(
-      `Another \`fastyoke dev\` is already running for this project ` +
+      `Another fastyoke server is already running for this project ` +
         `(pid ${pid}, lock ${path}). ` +
         'Stop it first, or delete the lock file if the process is gone.',
     );
@@ -81,6 +94,10 @@ export class DevConfigError extends Error {
 }
 
 export async function runDev(opts: DevOptions = {}): Promise<DevHandle> {
+  return runServer(opts);
+}
+
+export async function runServer(opts: ServerOptions = {}): Promise<DevHandle> {
   const paths = projectPaths(opts.root);
 
   if (!existsSync(paths.dir)) {
@@ -113,20 +130,31 @@ export async function runDev(opts: DevOptions = {}): Promise<DevHandle> {
 
   // 5 — key + token
   const key = loadKey(paths.authKey);
-  const token = await mintToken(key, {
-    userId: 'user-local',
-    role: 'admin',
-  });
-  writeFileSync(paths.token, token, 'utf8');
-  try {
-    chmodSync(paths.token, 0o600);
-  } catch {
-    /* non-POSIX platforms */
+  if (opts.writeToken ?? true) {
+    const token = await mintToken(key, {
+      userId: 'user-local',
+      role: 'admin',
+    });
+    writeFileSync(paths.token, token, 'utf8');
+    try {
+      chmodSync(paths.token, 0o600);
+    } catch {
+      /* non-POSIX platforms */
+    }
   }
 
   // 6 — server
   const app = await createServer({ db, key, logger: opts.logger ?? false });
-  const address = await app.listen({ port, host: '127.0.0.1' });
+  let address: string;
+  try {
+    address = await app.listen({ port, host: opts.host ?? '127.0.0.1' });
+  } catch (e) {
+    // A port in use or an unbindable host must not leave the lock or the DB behind.
+    await app.close();
+    db.close();
+    releaseLock(paths.lockPid);
+    throw e;
+  }
   if (!opts.logger) {
     console.log(`[fastyoke] ready on ${address}`);
   }
